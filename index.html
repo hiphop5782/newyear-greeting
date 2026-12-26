@@ -23,8 +23,8 @@
       --gold-3: #f4a226;
       --crimson: #d92b4b;
       --crimson-dark: #9e1632;
-      --card-bg: rgba(7, 13, 35, 0.78);
-      --card-border: rgba(255, 214, 112, 0.48);
+      --card-bg: rgba(5, 10, 28, 0.90);
+      --card-border: rgba(255, 214, 112, 0.55);
       --text-main: #fffaf0;
       --text-sub: #e6ddc8;
     }
@@ -222,12 +222,12 @@
       border-radius: 24px;
       background: var(--card-bg);
       border: 1.5px solid var(--card-border);
-      backdrop-filter: blur(10px);
-      box-shadow: 0 18px 50px rgba(0, 0, 0, 0.62), inset 0 1px 0 rgba(255, 243, 196, 0.2);
+      backdrop-filter: blur(14px);
+      box-shadow: 0 18px 50px rgba(0, 0, 0, 0.72), inset 0 1px 0 rgba(255, 243, 196, 0.22);
       text-align: center;
       opacity: 0;
-      transform: translateY(34px);
-      transition: opacity 0.9s ease, transform 0.9s cubic-bezier(0.22, 1, 0.36, 1);
+      transform: translateY(28px);
+      transition: opacity 0.55s ease, transform 0.55s cubic-bezier(0.22, 1, 0.36, 1);
     }
 
     .greeting-card.revealed {
@@ -425,7 +425,7 @@
   </style>
 </head>
 <body>
-  <canvas id="skyCanvas" aria-label="새해 불꽃놀이 밤하늘"></canvas>
+  <canvas id="skyCanvas" aria-label="2027 새해 불꽃놀이"></canvas>
 
   <div class="top-bar">
     <button id="soundBtn" class="sound-btn" type="button" aria-label="소리 켜기 또는 끄기">
@@ -697,6 +697,7 @@
       let stars = [];
       let rockets = [];
       let sparks = [];
+      let shockwaves = [];
       let textEmbers = [];
       let driftingDrips = [];
       let lanterns = [];
@@ -706,16 +707,20 @@
       let textBurstDone = false;
       let textBurstCenter = { x: 0, y: 0 };
       let textGlowAlpha = 0;
+      let skyFlash = { alpha: 0, color: "255, 220, 130", x: 0.5, y: 0.25 };
       let cardRevealed = false;
       let ambientTimer = 0;
+      let salvoStep = 0;
       let textLayoutCache = null;
 
+      const MAX_SPARKS = 1400;
       const PALETTES = [
-        ["#fff6d1", "#ffd166", "#ff9f1c"],
-        ["#ffe3eb", "#ff4d6d", "#ffd166"],
-        ["#e0fbfc", "#48cae4", "#ffd166"],
-        ["#e8fff4", "#38d9a9", "#ffe066"],
-        ["#f3e8ff", "#c77dff", "#ffd166"]
+        ["#fff8dc", "#ffd166", "#ff9f1c", "#ffbf69"],
+        ["#ffe6ee", "#ff4d6d", "#ff758f", "#ffd166"],
+        ["#e0fbfc", "#4cc9f0", "#72efdd", "#fff3b0"],
+        ["#ecfff6", "#38d9a9", "#ffe066", "#9bf6ff"],
+        ["#f5e8ff", "#c77dff", "#ff70a6", "#ffd166"],
+        ["#fff0d6", "#ff6b35", "#ffd166", "#ffffff"]
       ];
 
       function buildStars() {
@@ -813,46 +818,196 @@
         return pts;
       }
 
-      function spawnRadialBurst(x, y, palette, count = 88, power = 1.0) {
-        for (let i = 0; i < count; i++) {
-          const angle = Math.random() * Math.PI * 2;
-          const speed = (1.6 + Math.random() * 5.2) * power;
-          const color = palette[Math.floor(Math.random() * palette.length)];
-          sparks.push({
-            x,
-            y,
-            vx: Math.cos(angle) * speed,
-            vy: Math.sin(angle) * speed,
-            life: 1.0,
-            decay: 0.011 + Math.random() * 0.012,
-            size: 1.8 + Math.random() * 2.2,
-            color,
-            trail: []
-          });
+      function hexToRgbStr(hex) {
+        if (!hex || !hex.startsWith("#") || hex.length < 7) return "255, 220, 130";
+        const r = parseInt(hex.slice(1, 3), 16);
+        const g = parseInt(hex.slice(3, 5), 16);
+        const b = parseInt(hex.slice(5, 7), 16);
+        return `${r}, ${g}, ${b}`;
+      }
+
+      function pushSpark(s) {
+        if (sparks.length >= MAX_SPARKS) {
+          sparks.shift();
         }
-        // Inner bright white core ring
-        const coreCount = Math.floor(count * 0.35);
-        for (let i = 0; i < coreCount; i++) {
-          const angle = (i / coreCount) * Math.PI * 2 + Math.random() * 0.1;
-          const speed = (1.1 + Math.random() * 1.8) * power;
-          sparks.push({
-            x,
-            y,
-            vx: Math.cos(angle) * speed,
-            vy: Math.sin(angle) * speed,
-            life: 1.0,
-            decay: 0.018 + Math.random() * 0.01,
-            size: 1.6 + Math.random() * 1.5,
-            color: "#ffffff",
-            trail: []
-          });
+        sparks.push(s);
+      }
+
+      function triggerFlash(x, y, hexColor, strength = 0.24) {
+        skyFlash.alpha = Math.max(skyFlash.alpha, strength);
+        skyFlash.color = hexToRgbStr(hexColor);
+        skyFlash.x = x / Math.max(1, W);
+        skyFlash.y = y / Math.max(1, H);
+      }
+
+      function spawnShockwave(x, y, color, maxR = 135) {
+        shockwaves.push({ x, y, r: 8, maxR, alpha: 0.72, color });
+      }
+
+      // Multi-style pyrotechnic bursts: peony, doubleRing, willow, crackle
+      function spawnFireworkBurst(x, y, palette, style = "random", power = 1.0) {
+        const isNarrow = W < 560;
+        const pScale = power * (isNarrow && style !== "textCore" ? 0.66 : 1.0);
+        const styles = ["peony", "doubleRing", "willow", "crackle"];
+        const chosen = style === "random" ? styles[Math.floor(Math.random() * styles.length)] : style;
+        const primary = palette[0];
+        const secondary = palette[1] || palette[0];
+        const accent = palette[2] || "#ffd166";
+
+        triggerFlash(x, y, secondary, 0.16 * pScale);
+        spawnShockwave(x, y, secondary, 110 * pScale);
+        power = pScale;
+
+        if (chosen === "willow") {
+          // Cascading golden willow streamers
+          const count = Math.round(95 * Math.min(1.3, power));
+          for (let i = 0; i < count; i++) {
+            const angle = Math.random() * Math.PI * 2;
+            const speed = (1.8 + Math.random() * 4.4) * power;
+            pushSpark({
+              x, y,
+              vx: Math.cos(angle) * speed,
+              vy: Math.sin(angle) * speed - 0.5,
+              life: 1.0,
+              decay: 0.0065 + Math.random() * 0.0055,
+              drag: 0.968,
+              gravity: 3.4,
+              size: 2.1 + Math.random() * 1.8,
+              color: i % 3 === 0 ? "#fff6cc" : "#ffbe3d",
+              trailLen: 10,
+              strobe: i % 4 === 0,
+              trail: []
+            });
+          }
+        } else if (chosen === "doubleRing") {
+          // Outer vibrant petal ring + inner bright contrasting ring
+          const outerN = Math.round(84 * Math.min(1.3, power));
+          const innerN = Math.round(48 * Math.min(1.3, power));
+          for (let i = 0; i < outerN; i++) {
+            const angle = (i / outerN) * Math.PI * 2 + (Math.random() - 0.5) * 0.07;
+            const speed = (4.4 + Math.random() * 1.3) * power;
+            pushSpark({
+              x, y,
+              vx: Math.cos(angle) * speed,
+              vy: Math.sin(angle) * speed,
+              life: 1.0,
+              decay: 0.0095 + Math.random() * 0.007,
+              drag: 0.972,
+              gravity: 2.2,
+              size: 2.2 + Math.random() * 1.8,
+              color: i % 2 === 0 ? secondary : accent,
+              trailLen: 8,
+              strobe: true,
+              trail: []
+            });
+          }
+          for (let i = 0; i < innerN; i++) {
+            const angle = (i / innerN) * Math.PI * 2 + (Math.random() - 0.5) * 0.09;
+            const speed = (2.1 + Math.random() * 0.9) * power;
+            pushSpark({
+              x, y,
+              vx: Math.cos(angle) * speed,
+              vy: Math.sin(angle) * speed,
+              life: 1.0,
+              decay: 0.012 + Math.random() * 0.008,
+              drag: 0.97,
+              gravity: 2.0,
+              size: 2.0 + Math.random() * 1.4,
+              color: primary,
+              trailLen: 6,
+              strobe: false,
+              trail: []
+            });
+          }
+        } else if (chosen === "crackle") {
+          // 2-stage crossette comets that pop again into mini flower bursts!
+          const heads = 8 + Math.floor(Math.random() * 4);
+          for (let i = 0; i < heads; i++) {
+            const angle = (i / heads) * Math.PI * 2 + (Math.random() - 0.5) * 0.14;
+            const speed = (3.4 + Math.random() * 1.8) * power;
+            pushSpark({
+              x, y,
+              vx: Math.cos(angle) * speed,
+              vy: Math.sin(angle) * speed,
+              life: 1.0,
+              decay: 0.022 + Math.random() * 0.006,
+              drag: 0.978,
+              gravity: 1.8,
+              size: 3.4,
+              color: "#ffffff",
+              trailLen: 7,
+              strobe: false,
+              subPalette: palette,
+              trail: []
+            });
+          }
+          // Plus supporting center glitter
+          for (let i = 0; i < 42; i++) {
+            const angle = Math.random() * Math.PI * 2;
+            const speed = (1.2 + Math.random() * 3.4) * power;
+            pushSpark({
+              x, y,
+              vx: Math.cos(angle) * speed,
+              vy: Math.sin(angle) * speed,
+              life: 1.0,
+              decay: 0.013 + Math.random() * 0.01,
+              drag: 0.97,
+              gravity: 2.4,
+              size: 1.8 + Math.random() * 1.6,
+              color: palette[i % palette.length],
+              trailLen: 5,
+              strobe: true,
+              trail: []
+            });
+          }
+        } else {
+          // Lush multi-layered chrysanthemum peony
+          const count = Math.round(108 * Math.min(1.35, power));
+          for (let i = 0; i < count; i++) {
+            const angle = Math.random() * Math.PI * 2;
+            const speed = (1.5 + Math.random() * 5.6) * power;
+            const color = palette[Math.floor(Math.random() * palette.length)];
+            pushSpark({
+              x, y,
+              vx: Math.cos(angle) * speed,
+              vy: Math.sin(angle) * speed,
+              life: 1.0,
+              decay: 0.009 + Math.random() * 0.01,
+              drag: 0.972,
+              gravity: 2.3,
+              size: 1.9 + Math.random() * 2.2,
+              color,
+              trailLen: 8,
+              strobe: i % 3 === 0,
+              trail: []
+            });
+          }
+          const coreCount = Math.floor(count * 0.32);
+          for (let i = 0; i < coreCount; i++) {
+            const angle = (i / coreCount) * Math.PI * 2 + Math.random() * 0.12;
+            const speed = (1.2 + Math.random() * 2.0) * power;
+            pushSpark({
+              x, y,
+              vx: Math.cos(angle) * speed,
+              vy: Math.sin(angle) * speed,
+              life: 1.0,
+              decay: 0.016 + Math.random() * 0.009,
+              drag: 0.97,
+              gravity: 1.8,
+              size: 1.8 + Math.random() * 1.4,
+              color: "#ffffff",
+              trailLen: 5,
+              strobe: false,
+              trail: []
+            });
+          }
         }
       }
 
       function launchRocket(tx, ty, palette, options = {}) {
-        const startX = options.startX ?? (W * (0.2 + Math.random() * 0.6));
-        const startY = H * 0.88;
-        const duration = options.duration ?? 0.65;
+        const startX = options.startX ?? (W * (0.15 + Math.random() * 0.7));
+        const startY = H * 0.87;
+        const duration = options.duration ?? 0.62;
         rockets.push({
           sx: startX,
           sy: startY,
@@ -863,6 +1018,7 @@
           t: 0,
           duration,
           palette,
+          style: options.style || "random",
           big: !!options.big,
           isTextBurst: !!options.isTextBurst
         });
@@ -872,17 +1028,19 @@
       function triggerTextFirework(cx, cy) {
         textBurstDone = true;
         const pts = sampleGreetingTextPoints();
-        spawnRadialBurst(cx, cy, PALETTES[0], 130, 1.35);
-        spawnRadialBurst(cx, cy, PALETTES[1], 75, 0.95);
+        triggerFlash(cx, cy, "#ffd166", 0.34);
+        spawnShockwave(cx, cy, "#fff3b0", Math.min(W * 0.42, 240));
+        spawnFireworkBurst(cx, cy, PALETTES[0], "doubleRing", 1.42);
+        spawnFireworkBurst(cx, cy, PALETTES[1], "willow", 1.15);
         AudioFX.playBoom(true);
 
         textEmbers = [];
         const prefersReduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
         for (const pt of pts) {
           const angle = Math.random() * Math.PI * 2;
-          const kick = 40 + Math.random() * 120;
-          const sx = cx + Math.cos(angle) * kick * 0.35;
-          const sy = cy + Math.sin(angle) * kick * 0.35;
+          const kick = 45 + Math.random() * 135;
+          const sx = cx + Math.cos(angle) * kick * 0.38;
+          const sy = cy + Math.sin(angle) * kick * 0.38;
           textEmbers.push({
             sx: prefersReduced ? pt.tx : sx,
             sy: prefersReduced ? pt.ty : sy,
@@ -891,14 +1049,14 @@
             tx: pt.tx,
             ty: pt.ty,
             progress: prefersReduced ? 1 : 0,
-            speed: 0.72 + Math.random() * 0.42,
-            size: (W < 560 ? 1.55 : 1.95) + Math.random() * 0.85,
+            speed: 0.74 + Math.random() * 0.44,
+            size: (W < 560 ? 1.65 : 2.05) + Math.random() * 0.9,
             phase: Math.random() * Math.PI * 2,
             color: `rgb(${pt.r}, ${pt.g}, ${pt.b})`
           });
         }
         if (prefersReduced) {
-          textGlowAlpha = 0.52;
+          textGlowAlpha = 0.56;
         }
       }
 
@@ -937,9 +1095,11 @@
         cardRevealed = false;
         rockets = [];
         sparks = [];
+        shockwaves = [];
         textEmbers = [];
         driftingDrips = [];
         ambientTimer = 0;
+        salvoStep = 0;
 
         greetingCard.classList.remove("revealed");
         fortuneBox.classList.remove("show");
@@ -952,21 +1112,29 @@
         AudioFX.init();
         if (!AudioFX.muted) AudioFX.startMelody();
 
-        // Opening salvo: 2 side rockets + main central lettering rocket
-        launchRocket(W * 0.22, H * 0.20, PALETTES[1], { duration: 0.58, startX: W * 0.28 });
+        // Grand multi-rocket fanfare opening
+        const isNarrow = W < 560;
+        launchRocket(W * (isNarrow ? 0.14 : 0.16), H * (isNarrow ? 0.14 : 0.22), PALETTES[1], { duration: 0.52, startX: W * 0.24, style: "doubleRing", big: true });
+        launchRocket(W * (isNarrow ? 0.86 : 0.84), H * (isNarrow ? 0.14 : 0.22), PALETTES[2], { duration: 0.54, startX: W * 0.76, style: "doubleRing", big: true });
         setTimeout(() => {
           if (!started) return;
-          launchRocket(W * 0.78, H * 0.21, PALETTES[2], { duration: 0.60, startX: W * 0.72 });
-        }, 260);
+          launchRocket(W * (isNarrow ? 0.18 : 0.28), H * (isNarrow ? 0.10 : 0.15), PALETTES[3], { duration: 0.56, startX: W * 0.34, style: "crackle" });
+          launchRocket(W * (isNarrow ? 0.82 : 0.72), H * (isNarrow ? 0.10 : 0.15), PALETTES[4], { duration: 0.56, startX: W * 0.66, style: "crackle" });
+        }, 280);
         setTimeout(() => {
           if (!started) return;
           launchRocket(textBurstCenter.x, textBurstCenter.y, PALETTES[0], {
-            duration: 0.78,
+            duration: 0.76,
             startX: W * 0.5,
             big: true,
             isTextBurst: true
           });
-        }, 620);
+        }, 680);
+        setTimeout(() => {
+          if (!started) return;
+          launchRocket(W * (isNarrow ? 0.10 : 0.13), H * (isNarrow ? 0.26 : 0.28), PALETTES[0], { duration: 0.54, startX: W * 0.18, style: "willow", big: !isNarrow });
+          launchRocket(W * (isNarrow ? 0.90 : 0.87), H * (isNarrow ? 0.26 : 0.28), PALETTES[5], { duration: 0.54, startX: W * 0.82, style: "willow", big: !isNarrow });
+        }, 1680);
       }
 
       function drawHorizonAndWater(t) {
@@ -998,14 +1166,26 @@
         ctx.fillStyle = wGrad;
         ctx.fillRect(0, waterY, W, H - waterY);
 
-        // Subtle shimmering water reflections
+        // Dynamic shimmering water reflections mirrored from sky bursts
         ctx.save();
-        for (let i = 0; i < 16; i++) {
+        ctx.globalCompositeOperation = "lighter";
+        for (let i = 0; i < 18; i++) {
           const rx = ((i * 97 + Math.sin(t * 0.8 + i) * 18) % W);
           const ry = waterY + 8 + ((i * 29) % Math.max(20, H - waterY - 10));
-          const rw = 16 + Math.sin(t * 2 + i) * 8;
-          ctx.fillStyle = `rgba(255, 215, 120, ${0.06 + 0.05 * Math.sin(t * 3 + i)})`;
-          ctx.fillRect(rx, ry, rw, 1.5);
+          const rw = 18 + Math.sin(t * 2 + i) * 9;
+          ctx.fillStyle = `rgba(255, 215, 120, ${0.05 + 0.05 * Math.sin(t * 3 + i)})`;
+          ctx.fillRect(rx, ry, rw, 1.6);
+        }
+        // Colored ripple reflections from active sparks in the sky
+        const stride = Math.max(1, Math.floor(sparks.length / 40));
+        for (let i = 0; i < sparks.length; i += stride) {
+          const p = sparks[i];
+          if (p.y < waterY && p.life > 0.25) {
+            const ry = waterY + 4 + ((waterY - p.y) * 0.14) % Math.max(18, H - waterY - 6);
+            ctx.globalAlpha = p.life * 0.22;
+            ctx.fillStyle = p.color;
+            ctx.fillRect(p.x - 9, ry, 18 + Math.sin(t * 9 + i) * 6, 1.8);
+          }
         }
         ctx.restore();
       }
@@ -1015,9 +1195,21 @@
         const dt = Math.min(0.05, (now - lastTime) / 1000);
         lastTime = now;
 
-        // Clear sky with subtle motion-trail blend
-        ctx.fillStyle = "rgba(4, 8, 22, 0.28)";
+        // Clear sky with lush motion-trail persistence
+        ctx.fillStyle = "rgba(3, 7, 20, 0.22)";
         ctx.fillRect(0, 0, W, H);
+
+        // Sky flash illumination from mega bursts
+        if (skyFlash.alpha > 0.004) {
+          const fx = skyFlash.x * W;
+          const fy = skyFlash.y * H;
+          const fg = ctx.createRadialGradient(fx, fy, 10, fx, fy, Math.max(W, H) * 0.55);
+          fg.addColorStop(0, `rgba(${skyFlash.color}, ${skyFlash.alpha.toFixed(3)})`);
+          fg.addColorStop(1, "rgba(0, 0, 0, 0)");
+          ctx.fillStyle = fg;
+          ctx.fillRect(0, 0, W, H);
+          skyFlash.alpha = Math.max(0, skyFlash.alpha - dt * 0.55);
+        }
 
         // Twinkling stars
         const timeSec = now * 0.001;
@@ -1049,24 +1241,56 @@
           showTime += dt;
 
           // Reveal message card cleanly right after text settles
-          if (!cardRevealed && showTime > 2.65) {
+          if (!cardRevealed && showTime > 2.25) {
             cardRevealed = true;
             greetingCard.classList.add("revealed");
           }
 
-          // Gentle background fireworks in side zones (never blocking center text!)
+          // Rich rhythmic festival fireworks framing the night sky (keeping center text crystal clear!)
           ambientTimer += dt;
-          if (textBurstDone && ambientTimer > 1.75) {
+          if (textBurstDone && ambientTimer > 1.05) {
             ambientTimer = 0;
-            const sideLeft = Math.random() < 0.5;
-            const tx = sideLeft ? W * (0.08 + Math.random() * 0.16) : W * (0.76 + Math.random() * 0.16);
-            const ty = H * (0.10 + Math.random() * 0.22);
-            const pal = PALETTES[Math.floor(Math.random() * PALETTES.length)];
-            launchRocket(tx, ty, pal, { duration: 0.62 });
+            salvoStep++;
+            if (salvoStep % 4 === 0) {
+              // Symmetrical twin festive burst!
+              const palA = PALETTES[Math.floor(Math.random() * PALETTES.length)];
+              const palB = PALETTES[Math.floor(Math.random() * PALETTES.length)];
+              const yPos = H * (0.12 + Math.random() * 0.14);
+              launchRocket(W * 0.13, yPos, palA, { duration: 0.56, startX: W * 0.18, big: true, style: "doubleRing" });
+              launchRocket(W * 0.87, yPos, palB, { duration: 0.56, startX: W * 0.82, big: true, style: "doubleRing" });
+            } else {
+              const sideLeft = salvoStep % 2 === 1;
+              const tx = sideLeft ? W * (0.07 + Math.random() * 0.17) : W * (0.76 + Math.random() * 0.17);
+              const ty = H * (0.09 + Math.random() * 0.23);
+              const pal = PALETTES[Math.floor(Math.random() * PALETTES.length)];
+              launchRocket(tx, ty, pal, { duration: 0.58, big: salvoStep % 3 === 0 });
+            }
           }
         }
 
-        // Update rockets
+        // Additive blending for glowing pyrotechnics!
+        ctx.save();
+        ctx.globalCompositeOperation = "lighter";
+
+        // Expanding shockwaves
+        for (let i = shockwaves.length - 1; i >= 0; i--) {
+          const sw = shockwaves[i];
+          sw.r += (sw.maxR - sw.r) * 0.14 + 2.2;
+          sw.alpha -= dt * 1.45;
+          if (sw.alpha <= 0 || sw.r >= sw.maxR) {
+            shockwaves.splice(i, 1);
+            continue;
+          }
+          ctx.strokeStyle = sw.color;
+          ctx.globalAlpha = Math.max(0, sw.alpha * 0.45);
+          ctx.lineWidth = 2.2;
+          ctx.beginPath();
+          ctx.arc(sw.x, sw.y, sw.r, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+        ctx.globalAlpha = 1;
+
+        // Update rockets + crackling golden exhaust sparks
         for (let i = rockets.length - 1; i >= 0; i--) {
           const r = rockets[i];
           r.t += dt / r.duration;
@@ -1076,9 +1300,8 @@
           r.x = r.sx + (r.tx - r.sx) * ease;
           r.y = r.sy + (r.ty - r.sy) * ease;
 
-          // Rocket trail
-          ctx.strokeStyle = "rgba(255, 230, 150, 0.9)";
-          ctx.lineWidth = r.big ? 3.5 : 2.4;
+          ctx.strokeStyle = "rgba(255, 225, 130, 0.95)";
+          ctx.lineWidth = r.big ? 3.8 : 2.6;
           ctx.beginPath();
           ctx.moveTo(prevX, prevY);
           ctx.lineTo(r.x, r.y);
@@ -1086,63 +1309,118 @@
 
           ctx.fillStyle = "#ffffff";
           ctx.beginPath();
-          ctx.arc(r.x, r.y, r.big ? 3.5 : 2.5, 0, Math.PI * 2);
+          ctx.arc(r.x, r.y, r.big ? 4.0 : 2.8, 0, Math.PI * 2);
           ctx.fill();
+
+          // Emit trailing exhaust sparks while climbing
+          if (Math.random() < 0.85) {
+            pushSpark({
+              x: r.x + (Math.random() - 0.5) * 3,
+              y: r.y + (Math.random() - 0.5) * 3,
+              vx: (Math.random() - 0.5) * 0.8,
+              vy: 0.7 + Math.random() * 1.1,
+              life: 0.75,
+              decay: 0.045,
+              drag: 0.96,
+              gravity: 1.5,
+              size: 1.6,
+              color: "#ffd166",
+              trailLen: 3,
+              strobe: false,
+              trail: []
+            });
+          }
 
           if (r.t >= 1) {
             if (r.isTextBurst) {
               triggerTextFirework(r.tx, r.ty);
             } else {
-              spawnRadialBurst(r.tx, r.ty, r.palette, r.big ? 110 : 75, r.big ? 1.2 : 0.9);
+              spawnFireworkBurst(r.tx, r.ty, r.palette, r.style, r.big ? 1.25 : 0.95);
               AudioFX.playBoom(r.big);
             }
             rockets.splice(i, 1);
           }
         }
 
-        // Update burst sparks
+        // Update burst sparks & 2-stage crackle sub-bursts
         for (let i = sparks.length - 1; i >= 0; i--) {
           const p = sparks[i];
           p.trail.push({ x: p.x, y: p.y });
-          if (p.trail.length > 5) p.trail.shift();
+          const maxTrail = p.trailLen || 6;
+          if (p.trail.length > maxTrail) p.trail.shift();
 
-          p.vx *= 0.972;
-          p.vy = p.vy * 0.972 + 2.4 * dt;
+          const drag = p.drag || 0.972;
+          const grav = p.gravity !== undefined ? p.gravity : 2.4;
+          p.vx *= drag;
+          p.vy = p.vy * drag + grav * dt;
           p.x += p.vx * (dt * 60);
           p.y += p.vy * (dt * 60);
           p.life -= p.decay * (dt * 60);
 
           if (p.life <= 0) {
+            if (p.subPalette) {
+              // Secondary mini-star pop!
+              for (let k = 0; k < 14; k++) {
+                const ang = (k / 14) * Math.PI * 2 + Math.random() * 0.2;
+                const spd = 1.2 + Math.random() * 2.2;
+                pushSpark({
+                  x: p.x, y: p.y,
+                  vx: Math.cos(ang) * spd,
+                  vy: Math.sin(ang) * spd,
+                  life: 0.9,
+                  decay: 0.022 + Math.random() * 0.014,
+                  drag: 0.96,
+                  gravity: 2.2,
+                  size: 1.7,
+                  color: p.subPalette[k % p.subPalette.length],
+                  trailLen: 4,
+                  strobe: true,
+                  trail: []
+                });
+              }
+            }
             sparks.splice(i, 1);
             continue;
           }
 
+          const flicker = p.strobe && p.life < 0.55 ? (0.35 + 0.65 * Math.abs(Math.sin(timeSec * 28 + i))) : 1.0;
+
           if (p.trail.length >= 2) {
             ctx.strokeStyle = p.color;
-            ctx.globalAlpha = Math.max(0, p.life * 0.55);
-            ctx.lineWidth = p.size * 0.7;
+            ctx.globalAlpha = Math.max(0, p.life * 0.6 * flicker);
+            ctx.lineWidth = p.size * 0.72;
             ctx.beginPath();
             ctx.moveTo(p.trail[0].x, p.trail[0].y);
             ctx.lineTo(p.x, p.y);
             ctx.stroke();
           }
 
-          ctx.globalAlpha = Math.max(0, p.life);
+          ctx.globalAlpha = Math.max(0, p.life * flicker);
           ctx.fillStyle = p.color;
           ctx.beginPath();
-          ctx.arc(p.x, p.y, p.size * 0.65, 0, Math.PI * 2);
+          ctx.arc(p.x, p.y, p.size * 0.68, 0, Math.PI * 2);
           ctx.fill();
         }
+        ctx.restore();
         ctx.globalAlpha = 1;
 
-        // Soft glowing firework afterglow behind settled text embers for crisp senior readability
+        // Soft dark contrast halo behind settled sky lettering + golden afterglow so text always pops over background bursts
         if (textBurstDone && textLayoutCache) {
-          const settled = textEmbers.length > 0 && textEmbers[0].progress > 0.78;
+          const settled = textEmbers.length > 0 && textEmbers[0].progress > 0.72;
           if (settled) {
-            textGlowAlpha = Math.min(0.46, textGlowAlpha + dt * 0.55);
+            textGlowAlpha = Math.min(0.58, textGlowAlpha + dt * 0.65);
           }
           if (textGlowAlpha > 0.01) {
             ctx.save();
+            const halo = ctx.createRadialGradient(
+              textBurstCenter.x, textBurstCenter.y, 20,
+              textBurstCenter.x, textBurstCenter.y, Math.min(W * 0.48, 320)
+            );
+            halo.addColorStop(0, `rgba(4, 8, 22, ${Math.min(0.72, textGlowAlpha * 1.15).toFixed(3)})`);
+            halo.addColorStop(1, "rgba(4, 8, 22, 0)");
+            ctx.fillStyle = halo;
+            ctx.fillRect(0, 0, W, H * 0.48);
+
             ctx.textAlign = "center";
             ctx.textBaseline = "middle";
             for (const line of textLayoutCache.lines) {
@@ -1220,7 +1498,7 @@
         const ty = Math.min(H * 0.68, Math.max(40, ev.clientY - rect.top));
         const pal = PALETTES[Math.floor(Math.random() * PALETTES.length)];
         AudioFX.init();
-        launchRocket(tx, ty, pal, { duration: 0.45, startX: tx + (Math.random() - 0.5) * 80, big: true });
+        launchRocket(tx, ty, pal, { duration: 0.44, startX: tx + (Math.random() - 0.5) * 90, big: true, style: "random" });
       });
 
       let fortuneIdx = -1;
@@ -1233,8 +1511,8 @@
         AudioFX.init();
         AudioFX.playChime(587.33, 0.9, 0.05);
         // Celebration burst on sides
-        launchRocket(W * 0.16, H * 0.16, PALETTES[0], { duration: 0.45 });
-        launchRocket(W * 0.84, H * 0.16, PALETTES[1], { duration: 0.45 });
+        launchRocket(W * 0.14, H * 0.15, PALETTES[0], { duration: 0.46, big: true, style: "doubleRing" });
+        launchRocket(W * 0.86, H * 0.15, PALETTES[1], { duration: 0.46, big: true, style: "crackle" });
       });
 
       shareBtn.addEventListener("click", () => {
