@@ -8,7 +8,7 @@
   <meta property="og:type" content="website" />
   <meta property="og:url" content="https://newyear.sysout.co.kr/" />
   <meta property="og:title" content="2027 새해 복 많이 받으세요 — 황도연 드림" />
-  <meta property="og:description" content="여기를 눌러 화려한 불꽃놀이와 새해 축하 메시지를 확인해 보세요!" />
+  <meta property="og:description" content="2027년 새해, 건강과 웃음 가득한 한 해 되시길 기원합니다." />
   <meta property="og:image" content="https://newyear.sysout.co.kr/og-image.png" />
   <meta property="og:image:width" content="1200" />
   <meta property="og:image:height" content="630" />
@@ -64,28 +64,9 @@
       left: 14px;
       z-index: 30;
       display: flex;
-      justify-content: space-between;
+      justify-content: flex-end;
       align-items: center;
       pointer-events: none;
-    }
-
-    .sky-hint {
-      pointer-events: none;
-      background: rgba(6, 12, 32, 0.65);
-      border: 1px solid rgba(255, 214, 112, 0.35);
-      color: var(--gold-1);
-      padding: 8px 14px;
-      border-radius: 999px;
-      font-size: 14px;
-      font-weight: 700;
-      white-space: nowrap;
-      backdrop-filter: blur(6px);
-      opacity: 0;
-      transition: opacity 0.6s ease;
-    }
-
-    .sky-hint.visible {
-      opacity: 1;
     }
 
     .sound-btn {
@@ -110,12 +91,6 @@
     }
 
     @media (max-width: 640px) {
-      .top-bar {
-        justify-content: flex-end;
-      }
-      .sky-hint {
-        display: none;
-      }
       .sound-btn {
         min-height: 40px;
         padding: 7px 13px;
@@ -149,7 +124,7 @@
     .envelope-card {
       width: 100%;
       max-width: 440px;
-      padding: 34px 26px 30px;
+      padding: 36px 26px 34px;
       border-radius: 26px;
       text-align: center;
       background: linear-gradient(160deg, rgba(112, 16, 34, 0.94) 0%, rgba(56, 10, 26, 0.96) 55%, rgba(16, 20, 48, 0.97) 100%);
@@ -436,14 +411,6 @@
       color: var(--gold-1);
     }
 
-    .modal-desc {
-      margin: 0 0 16px;
-      font-size: 16px;
-      line-height: 1.55;
-      color: var(--text-sub);
-      word-break: keep-all;
-    }
-
     .name-input {
       width: 100%;
       min-height: 52px;
@@ -475,7 +442,6 @@
   <canvas id="skyCanvas" aria-label="새해 불꽃놀이 밤하늘"></canvas>
 
   <div class="top-bar">
-    <div id="skyHint" class="sky-hint">✨ 하늘을 누르면 불꽃이 터집니다</div>
     <button id="soundBtn" class="sound-btn" type="button" aria-label="소리 켜기 또는 끄기">
       <span id="soundIcon">🔊</span>
       <span id="soundLabel">소리 켜짐</span>
@@ -489,7 +455,6 @@
       <h1 id="introTitle" class="intro-title">새해 복 많이 받으세요</h1>
       <p id="introSender" class="intro-sender">황도연 드림</p>
       <button id="openBtn" class="open-btn" type="button">🎆 축하 카드 열기</button>
-      <p class="intro-note">버튼을 누르시면 밤하늘에<br>화려한 불꽃놀이와 축하 음악이 펼쳐집니다.</p>
     </div>
   </div>
 
@@ -514,20 +479,14 @@
           <button id="shareBtn" class="btn btn-crimson" type="button">💌 지인에게 공유하기</button>
         </div>
       </div>
-
-      <p class="tap-footer">👆 밤하늘 빈 곳을 누르시면 오색 불꽃이 계속 터집니다!</p>
     </section>
   </main>
 
   <!-- Share / Custom Name Modal -->
   <div id="shareModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
     <div class="modal-box">
-      <h2 id="modalTitle" class="modal-title">💌 지인에게 카드 보내기</h2>
-      <p class="modal-desc">
-        보내는 분 성함을 바꾸어 링크를 복사하신 뒤,<br />
-        카톡방에 <strong>붙여넣기</strong> 하시면 바로 전송됩니다.
-      </p>
-      <input id="senderInput" class="name-input" type="text" maxlength="20" placeholder="보내는 분 성함 (예: 황도연)" />
+      <h2 id="modalTitle" class="modal-title" style="margin-bottom: 18px;">💌 지인에게 카드 보내기</h2>
+      <input id="senderInput" class="name-input" type="text" maxlength="20" placeholder="보내는 분 성함" />
       <div class="actions">
         <button id="copyLinkBtn" class="btn btn-gold" type="button">📋 주소 복사하기</button>
         <div id="copyStatus" class="copy-status"></div>
@@ -558,7 +517,6 @@
       const introSender = document.getElementById("introSender");
       const cardSender = document.getElementById("cardSender");
       const greetingCard = document.getElementById("greetingCard");
-      const skyHint = document.getElementById("skyHint");
       const soundBtn = document.getElementById("soundBtn");
       const soundIcon = document.getElementById("soundIcon");
       const soundLabel = document.getElementById("soundLabel");
@@ -990,7 +948,6 @@
         greetingCard.classList.remove("revealed");
         fortuneBox.classList.remove("show");
         introOverlay.classList.add("hidden");
-        skyHint.classList.add("visible");
         window.scrollTo({ top: 0, behavior: "smooth" });
 
         // Precompute exact center for main text rocket
@@ -1319,9 +1276,9 @@
             document.execCommand("copy");
             document.body.removeChild(ta);
           }
-          copyStatus.textContent = "✅ 주소 복사 완료! 카톡창에 붙여넣기 하세요.";
+          copyStatus.textContent = "✅ 주소가 복사되었습니다";
         } catch (err) {
-          copyStatus.textContent = `주소창 링크를 복사해 주세요: ${shareUrl}`;
+          copyStatus.textContent = shareUrl;
         }
       });
 
