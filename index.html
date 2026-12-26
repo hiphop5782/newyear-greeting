@@ -519,9 +519,19 @@
       function applySenderName(name) {
         currentSender = name || DEFAULT_SENDER;
         const formatted = `${currentSender} 드림`;
+        const fullTitle = `2027 새해 복 많이 받으세요 — ${formatted}`;
+        const fullDesc = `${currentSender} 님이 보낸 2027년 새해 인사 — 건강과 웃음 가득한 한 해 되시길 기원합니다.`;
         introSender.textContent = formatted;
         cardSender.textContent = `— ${formatted} —`;
-        document.title = `2027 새해 복 많이 받으세요 — ${formatted}`;
+        document.title = fullTitle;
+        const ogTitle = document.querySelector('meta[property="og:title"]');
+        const ogDesc = document.querySelector('meta[property="og:description"]');
+        const ogUrl = document.querySelector('meta[property="og:url"]');
+        const metaDesc = document.querySelector('meta[name="description"]');
+        if (ogTitle) ogTitle.setAttribute("content", fullTitle);
+        if (ogDesc) ogDesc.setAttribute("content", fullDesc);
+        if (metaDesc) metaDesc.setAttribute("content", fullDesc);
+        if (ogUrl) ogUrl.setAttribute("content", window.location.href);
       }
       applySenderName(currentSender);
 
