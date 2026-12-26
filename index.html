@@ -9,7 +9,7 @@
   <meta property="og:url" content="https://newyear.sysout.co.kr/" />
   <meta property="og:title" content="2027 새해 복 많이 받으세요 — 황도연 드림" />
   <meta property="og:description" content="2027년 새해, 건강과 웃음 가득한 한 해 되시길 기원합니다." />
-  <meta property="og:image" content="https://newyear.sysout.co.kr/og-image.png" />
+  <meta property="og:image" content="https://newyear.sysout.co.kr/og-image.png?v=2" />
   <meta property="og:image:width" content="1200" />
   <meta property="og:image:height" content="630" />
   <link rel="icon" type="image/svg+xml" href="favicon.svg" />
@@ -437,7 +437,7 @@
   <!-- Opening Envelope -->
   <div id="introOverlay" class="intro-overlay" role="dialog" aria-modal="true" aria-labelledby="introTitle">
     <div class="envelope-card">
-      <div class="seal-badge">✨ 2027 새해 축하 카드 ✨</div>
+      <div class="seal-badge">✨ <span style="font-size: 1.24em; font-weight: 900; letter-spacing: 0.04em;">2027</span> 새해 축하 카드 ✨</div>
       <h1 id="introTitle" class="intro-title">새해 복 많이 받으세요</h1>
       <p id="introSender" class="intro-sender">황도연 드림</p>
       <button id="openBtn" class="open-btn" type="button">🎆 축하 카드 열기</button>
@@ -447,10 +447,10 @@
   <!-- Greeting Card -->
   <main class="stage-wrap">
     <section id="greetingCard" class="greeting-card" aria-label="새해 인사 카드">
-      <div class="card-eyebrow">🎊 2027년 새해 인사 🎊</div>
+      <div class="card-eyebrow">🎊 <span style="font-size: 1.24em; font-weight: 900; letter-spacing: 0.04em;">2027</span>년 새해 인사 🎊</div>
       <p class="card-message">
         올 한 해도 정말 고생 많으셨습니다.<br />
-        다가오는 <strong>2027년 새해</strong>에는<br />
+        다가오는 <strong><span style="font-size: 1.18em;">2027</span>년 새해</strong>에는<br />
         늘 건강하시고 웃음꽃 가득한<br />
         복된 한 해 되시길 진심으로 기원합니다.
       </p>
@@ -535,8 +535,8 @@
           ogImage.setAttribute(
             "content",
             currentSender === DEFAULT_SENDER
-              ? "https://newyear.sysout.co.kr/og-image.png"
-              : `https://newyear.sysout.co.kr/og-image.png?from=${encodeURIComponent(currentSender)}`
+              ? "https://newyear.sysout.co.kr/og-image.png?v=2"
+              : `https://newyear.sysout.co.kr/og-image.png?from=${encodeURIComponent(currentSender)}&v=2`
           );
         }
         if (metaDesc) metaDesc.setAttribute("content", fullDesc);
@@ -767,13 +767,13 @@
         off.height = oh;
 
         const isNarrow = ow < 560;
-        const sizeYear = isNarrow ? Math.max(22, Math.min(28, ow * 0.062)) : Math.max(26, Math.min(34, ow * 0.032));
-        const sizeL1 = isNarrow ? Math.max(36, Math.min(52, ow * 0.122)) : Math.max(48, Math.min(68, ow * 0.068));
-        const sizeL2 = isNarrow ? Math.max(31, Math.min(46, ow * 0.104)) : Math.max(44, Math.min(64, ow * 0.062));
+        const sizeYear = isNarrow ? Math.max(46, Math.min(64, ow * 0.15)) : Math.max(58, Math.min(82, ow * 0.082));
+        const sizeL1 = isNarrow ? Math.max(36, Math.min(52, ow * 0.122)) : Math.max(48, Math.min(64, ow * 0.064));
+        const sizeL2 = isNarrow ? Math.max(31, Math.min(46, ow * 0.104)) : Math.max(42, Math.min(58, ow * 0.058));
 
-        const yYear = isNarrow ? Math.max(72, oh * 0.21) : Math.max(36, oh * 0.16);
-        const yL1 = yYear + sizeYear * 0.72 + sizeL1 * 0.60;
-        const yL2 = yL1 + sizeL1 * 0.62 + sizeL2 * 0.62;
+        const yYear = isNarrow ? Math.max(76, oh * 0.21) : Math.max(54, oh * 0.20);
+        const yL1 = yYear + sizeYear * 0.55 + sizeL1 * 0.54;
+        const yL2 = yL1 + sizeL1 * 0.54 + sizeL2 * 0.54;
         const cx = ow / 2;
 
         octx.clearRect(0, 0, ow, oh);
@@ -811,8 +811,8 @@
           }
         }
 
-        // Cap/subsample evenly to keep 60fps buttery smooth (~1700-2400 particles)
-        const maxPts = isNarrow ? 1650 : 2350;
+        // Cap/subsample evenly to keep 60fps buttery smooth (~1850-2650 particles)
+        const maxPts = isNarrow ? 1850 : 2650;
         let pts = rawPoints;
         if (rawPoints.length > maxPts) {
           const stride = rawPoints.length / maxPts;

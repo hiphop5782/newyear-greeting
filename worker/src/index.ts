@@ -1,5 +1,6 @@
 const DEFAULT_SENDER = "황도연";
 const PRODUCTION_ORIGIN = "https://newyear.sysout.co.kr";
+const IMAGE_CACHE_VERSION = "v2";
 const FONT_URL =
 	"https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/packages/pretendard/dist/web/static/woff2/Pretendard-Bold.woff2";
 
@@ -19,9 +20,12 @@ function fetchOrigin(request: Request, url: URL): Promise<Response> {
 async function handleDynamicOgImage(env: Env, ctx: ExecutionContext, url: URL): Promise<Response> {
 	const rawFrom = (url.searchParams.get("from") ?? "").trim();
 	const sender = (rawFrom || DEFAULT_SENDER).slice(0, 20);
-	const cacheKey = new Request(`${url.origin}/og-image.png?from=${encodeURIComponent(sender)}`, {
-		method: "GET",
-	});
+	const cacheKey = new Request(
+		`${url.origin}/og-image.png?v=${IMAGE_CACHE_VERSION}&from=${encodeURIComponent(sender)}`,
+		{
+			method: "GET",
+		},
+	);
 
 	const cache = caches.default;
 	const cached = await cache.match(cacheKey);
@@ -30,7 +34,7 @@ async function handleDynamicOgImage(env: Env, ctx: ExecutionContext, url: URL): 
 	}
 
 	const baseOrigin = isLocalDev(url) ? PRODUCTION_ORIGIN : url.origin;
-	const baseReq = new Request(`${baseOrigin}/og-image.png`, {
+	const baseReq = new Request(`${baseOrigin}/og-image.png?v=${IMAGE_CACHE_VERSION}`, {
 		method: "GET",
 		headers: { "X-Raw-Base": "1" },
 	});
@@ -110,7 +114,7 @@ export default {
 			const sender = rawFrom.slice(0, 20) || DEFAULT_SENDER;
 			const fullTitle = `2027 새해 복 많이 받으세요 — ${sender} 드림`;
 			const fullDesc = `${sender} 님이 보낸 2027년 새해 인사 — 건강과 웃음 가득한 한 해 되시길 기원합니다.`;
-			const ogImageUrl = `${url.origin}/og-image.png?from=${encodeURIComponent(sender)}`;
+			const ogImageUrl = `${url.origin}/og-image.png?from=${encodeURIComponent(sender)}&v=2`;
 
 			const rewriter = new HTMLRewriter()
 				.on("title", {

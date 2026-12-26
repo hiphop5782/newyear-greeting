@@ -65,7 +65,7 @@ describe("newyear-og-proxy", () => {
 			'property="og:description" content="김철수 님이 보낸 2027년 새해 인사 — 건강과 웃음 가득한 한 해 되시길 기원합니다."',
 		);
 		expect(html).toContain(
-			'property="og:image" content="https://newyear.sysout.co.kr/og-image.png?from=%EA%B9%80%EC%B2%A0%EC%88%98"',
+			'property="og:image" content="https://newyear.sysout.co.kr/og-image.png?from=%EA%B9%80%EC%B2%A0%EC%88%98&v=2"',
 		);
 	});
 
